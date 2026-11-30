@@ -1,0 +1,118 @@
+name: test-and-build
+
+on:
+  push:
+    branches: ["main", "master"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install dependencies (Offline + Dev)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-offline.txt -r requirements-dev.txt
+          pip install -e .
+      - name: Run tests
+        run: pytest -q
+      - name: Check code style
+        run: ruff check src tests
+
+  tests-lite:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install Lite dependencies only
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-lite.txt pytest
+          pip install -e . --no-deps
+      - name: Run Lite test suite
+        env:
+          FUSHA_EDITION: lite
+        run: pytest -q
+
+  build:
+    if: github.event_name != 'pull_request'
+    needs: [tests, tests-lite]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-offline.txt -r requirements-dev.txt
+          pip install -e .
+      - name: Ensure Inno Setup 6 is installed
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Build Lite and Offline EXEs and Installers
+        run: pwsh build/build_exe.ps1 -Edition All -BuildInstaller
+      - name: Verify release files
+        shell: pwsh
+        run: |
+          $required = @(
+            "dist/FushaDictation-Lite/FushaDictation.exe",
+            "dist/FushaDictation-Offline/FushaDictation.exe",
+            "dist/FushaDictation-Lite-Setup.exe",
+            "dist/FushaDictation-Offline-Setup.exe"
+          )
+          foreach ($file in $required) {
+            if (-not (Test-Path $file -PathType Leaf)) { throw "Missing release file: $file" }
+            $item = Get-Item $file
+            if ($item.Length -lt 1MB) { throw "Release file is unexpectedly small: $file ($($item.Length) bytes)" }
+            Write-Host "$file : $($item.Length) bytes"
+          }
+      - name: Upload Lite Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: FushaDictation-Lite-Setup
+          path: dist/FushaDictation-Lite-Setup.exe
+          if-no-files-found: error
+      - name: Upload Offline Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: FushaDictation-Offline-Setup
+          path: dist/FushaDictation-Offline-Setup.exe
+          if-no-files-found: error
+      - name: Upload Portable Bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: FushaDictation-Portable-Bundles
+          path: |
+            dist/FushaDictation-Lite
+            dist/FushaDictation-Offline
+          if-no-files-found: error
+      - name: Create GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/FushaDictation-Lite-Setup.exe
+            dist/FushaDictation-Offline-Setup.exe
+          generate_release_notes: true

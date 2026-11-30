@@ -1,0 +1,32 @@
+name: الإبلاغ عن خطأ
+description: أبلغ عن مشكلة قابلة لإعادة الإنتاج
+title: "[خطأ]: "
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: وصف المشكلة
+      description: ماذا حدث؟ وماذا توقعت أن يحدث؟
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: خطوات إعادة الإنتاج
+      placeholder: |
+        1. افتح التطبيق...
+        2. اضغط الاختصار...
+        3. لاحظ المشكلة...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: إصدار التطبيق وPython
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: السجل بعد إزالة أي معلومات حساسة
