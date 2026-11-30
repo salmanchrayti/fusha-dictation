@@ -1,4 +1,4 @@
-"""منسق الواجهة الرسومية الموحد: يدير خيط Tk واحداً لكل النوافذ والمؤشر العائم."""
+﻿"""Ù…Ù†Ø³Ù‚ Ø§Ù„ÙˆØ§Ø¬Ù‡Ø© Ø§Ù„Ø±Ø³ÙˆÙ…ÙŠØ© Ø§Ù„Ù…ÙˆØ­Ø¯: ÙŠØ¯ÙŠØ± Ø®ÙŠØ· Tk ÙˆØ§Ø­Ø¯Ø§Ù‹ Ù„ÙƒÙ„ Ø§Ù„Ù†ÙˆØ§ÙØ° ÙˆØ§Ù„Ù…Ø¤Ø´Ø± Ø§Ù„Ø¹Ø§Ø¦Ù…."""
 from __future__ import annotations
 
 import ctypes
@@ -19,14 +19,14 @@ BG_PILL = "#1f2937"
 
 
 def _no_activate(win) -> None:
-    """يجعل نافذة الميكروفون العائم لا تأخذ التركيز ولا تظهر في Alt+Tab مع إبقاء النقرات فعالة."""
+    """ÙŠØ¬Ø¹Ù„ Ù†Ø§ÙØ°Ø© Ø§Ù„Ù…ÙŠÙƒØ±ÙˆÙÙˆÙ† Ø§Ù„Ø¹Ø§Ø¦Ù… Ù„Ø§ ØªØ£Ø®Ø° Ø§Ù„ØªØ±ÙƒÙŠØ² ÙˆÙ„Ø§ ØªØ¸Ù‡Ø± ÙÙŠ Alt+Tab Ù…Ø¹ Ø¥Ø¨Ù‚Ø§Ø¡ Ø§Ù„Ù†Ù‚Ø±Ø§Øª ÙØ¹Ø§Ù„Ø©."""
     try:
         user32 = ctypes.windll.user32
         hwnd = user32.GetParent(win.winfo_id()) or win.winfo_id()
         style = user32.GetWindowLongW(hwnd, -20)
         user32.SetWindowLongW(hwnd, -20, style | 0x08000000 | 0x00000080)
     except Exception:
-        log.debug("تعذر ضبط أنماط النافذة", exc_info=True)
+        log.debug("ØªØ¹Ø°Ø± Ø¶Ø¨Ø· Ø£Ù†Ù…Ø§Ø· Ø§Ù„Ù†Ø§ÙØ°Ø©", exc_info=True)
 
 
 class UIManager:
@@ -77,7 +77,7 @@ class UIManager:
         try:
             import tkinter as tk
         except Exception:
-            log.exception("Tkinter غير متاح؛ ستُعطَّل الواجهة الرسومية")
+            log.exception("Tkinter ØºÙŠØ± Ù…ØªØ§Ø­Ø› Ø³ØªÙØ¹Ø·ÙŽÙ‘Ù„ Ø§Ù„ÙˆØ§Ø¬Ù‡Ø© Ø§Ù„Ø±Ø³ÙˆÙ…ÙŠØ©")
             self._ready.set()
             return
 
@@ -85,7 +85,7 @@ class UIManager:
         root.withdraw()
         configure_ttk_theme(root)
 
-        # المؤشر البصري العائم
+        # Ø§Ù„Ù…Ø¤Ø´Ø± Ø§Ù„Ø¨ØµØ±ÙŠ Ø§Ù„Ø¹Ø§Ø¦Ù…
         pill = tk.Toplevel(root)
         pill.withdraw()
         pill.overrideredirect(True)
@@ -98,7 +98,7 @@ class UIManager:
         label = tk.Label(pill, text="", fg="white", bg=BG_PILL, font=("Segoe UI", 13), padx=8, pady=9)
         label.pack(side="left", padx=(0, 10))
 
-        # زر ميكروفون عائم دائم الظهور؛ لا يأخذ التركيز من حقل الكتابة.
+        # Ø²Ø± Ù…ÙŠÙƒØ±ÙˆÙÙˆÙ† Ø¹Ø§Ø¦Ù… Ø¯Ø§Ø¦Ù… Ø§Ù„Ø¸Ù‡ÙˆØ±Ø› Ù„Ø§ ÙŠØ£Ø®Ø° Ø§Ù„ØªØ±ÙƒÙŠØ² Ù…Ù† Ø­Ù‚Ù„ Ø§Ù„ÙƒØªØ§Ø¨Ø©.
         mic_win = tk.Toplevel(root)
         mic_win.withdraw()
         mic_win.overrideredirect(True)
@@ -107,8 +107,8 @@ class UIManager:
         mic_win.configure(bg="#0b3b38")
         mic_canvas = tk.Canvas(mic_win, width=72, height=72, bg="#0b3b38", highlightthickness=0, cursor="hand2")
         mic_canvas.pack()
-        # استخدم نفس هوية التطبيق (ميكروفون عاجي + قوس ذهبي + موجات) في الزر العائم.
-        # يحتفظ Tk بصور PhotoImage فقط ما دام مرجع Python موجوداً.
+        # Ø§Ø³ØªØ®Ø¯Ù… Ù†ÙØ³ Ù‡ÙˆÙŠØ© Ø§Ù„ØªØ·Ø¨ÙŠÙ‚ (Ù…ÙŠÙƒØ±ÙˆÙÙˆÙ† Ø¹Ø§Ø¬ÙŠ + Ù‚ÙˆØ³ Ø°Ù‡Ø¨ÙŠ + Ù…ÙˆØ¬Ø§Øª) ÙÙŠ Ø§Ù„Ø²Ø± Ø§Ù„Ø¹Ø§Ø¦Ù….
+        # ÙŠØ­ØªÙØ¸ Tk Ø¨ØµÙˆØ± PhotoImage ÙÙ‚Ø· Ù…Ø§ Ø¯Ø§Ù… Ù…Ø±Ø¬Ø¹ Python Ù…ÙˆØ¬ÙˆØ¯Ø§Ù‹.
         from PIL import ImageTk
         from ..icons import make_icon
         floating_images = {}
@@ -145,7 +145,7 @@ class UIManager:
                 return
             dot_color = {State.LISTENING: "#e5485d", State.PROCESSING: "#d49a3a", State.ERROR: "#b42335", State.LOADING: "#8a9b9a"}.get(state, "#15966d")
             mic_canvas.itemconfig(status_dot, fill=dot_color)
-            mic_win.title(f"{APP_NAME_AR} — {state.label}. انقر لبدء/إيقاف الإملاء")
+            mic_win.title(f"{APP_NAME_AR} â€” {state.label}. Ø§Ù†Ù‚Ø± Ù„Ø¨Ø¯Ø¡/Ø¥ÙŠÙ‚Ø§Ù Ø§Ù„Ø¥Ù…Ù„Ø§Ø¡")
             mic_win.deiconify()
             mic_win.attributes("-topmost", True)
             _no_activate(mic_win)
@@ -185,14 +185,14 @@ class UIManager:
             if hist_win is not None and hist_win.winfo_exists():
                 hist_win.destroy()
             hist_win = tk.Toplevel(root)
-            hist_win.title(f"سجل النصوص — {APP_NAME_AR}")
+            hist_win.title(f"Ø³Ø¬Ù„ Ø§Ù„Ù†ØµÙˆØµ â€” {APP_NAME_AR}")
             hist_win.geometry("760x600")
             hist_win.minsize(560, 420)
             hist_win.configure(bg="#f3f7f6")
 
             header = tk.Frame(hist_win, bg="#087f72", padx=14, pady=10)
             header.pack(fill="x")
-            tk.Label(header, text="سجل النصوص المُدخلة", bg="#087f72", fg="white",
+            tk.Label(header, text="Ø³Ø¬Ù„ Ø§Ù„Ù†ØµÙˆØµ Ø§Ù„Ù…ÙØ¯Ø®Ù„Ø©", bg="#087f72", fg="white",
                      font=("Segoe UI", 13, "bold"), anchor="e").pack(fill="x")
 
             body = tk.Frame(hist_win, bg="#f3f7f6", padx=12, pady=10)
@@ -212,11 +212,10 @@ class UIManager:
                     child.destroy()
                 current = self.c.history.recent(10000)
                 if not current:
-                    tk.Label(inner, text="لا توجد نصوص محفوظة في السجل.", bg="#ffffff", fg="#587170",
+                    tk.Label(inner, text="Ù„Ø§ ØªÙˆØ¬Ø¯ Ù†ØµÙˆØµ Ù…Ø­ÙÙˆØ¸Ø© ÙÙŠ Ø§Ù„Ø³Ø¬Ù„.", bg="#ffffff", fg="#587170",
                              font=("Segoe UI", 11), padx=16, pady=22).pack(fill="x", pady=5)
                     return
-                # يحتفظ recent بالترتيب الزمني؛ نعرض الأحدث أولاً مع فهرسه الحقيقي للحذف.
-                offset = max(0, len(current) - 10000)
+                # ÙŠØ­ØªÙØ¸ recent Ø¨Ø§Ù„ØªØ±ØªÙŠØ¨ Ø§Ù„Ø²Ù…Ù†ÙŠØ› Ù†Ø¹Ø±Ø¶ Ø§Ù„Ø£Ø­Ø¯Ø« Ø£ÙˆÙ„Ø§Ù‹ Ù…Ø¹ ÙÙ‡Ø±Ø³Ù‡ Ø§Ù„Ø­Ù‚ÙŠÙ‚ÙŠ Ù„Ù„Ø­Ø°Ù.
                 for chronological_index in range(len(current) - 1, -1, -1):
                     item = current[chronological_index]
                     card = tk.Frame(inner, bg="white", padx=12, pady=9,
@@ -228,11 +227,11 @@ class UIManager:
                              font=("Segoe UI", 9), anchor="e").pack(side="right", fill="x", expand=True)
                     def delete_one(index=chronological_index):
                         from tkinter import messagebox
-                        if messagebox.askyesno(APP_NAME_AR, "هل تريد حذف هذا النص من السجل؟", parent=hist_win):
+                        if messagebox.askyesno(APP_NAME_AR, "Ù‡Ù„ ØªØ±ÙŠØ¯ Ø­Ø°Ù Ù‡Ø°Ø§ Ø§Ù„Ù†Øµ Ù…Ù† Ø§Ù„Ø³Ø¬Ù„ØŸ", parent=hist_win):
                             self.c.history.delete_at(index)
                             render_history()
                             self._q.put(("refresh_main",))
-                    tk.Button(row, text="حذف", command=delete_one, bg="#d9485f", fg="white",
+                    tk.Button(row, text="Ø­Ø°Ù", command=delete_one, bg="#d9485f", fg="white",
                               relief="flat", padx=10, pady=2, cursor="hand2").pack(side="left")
                     text_box = tk.Text(card, height=3, wrap="word", font=("Segoe UI", 11),
                                        bg="#f7faf9", fg="#102a2a", relief="flat", padx=8, pady=6)
@@ -248,15 +247,15 @@ class UIManager:
 
             def clear_all():
                 from tkinter import messagebox
-                if messagebox.askyesno(APP_NAME_AR, "سيتم حذف جميع النصوص المحفوظة. هل تريد المتابعة؟", parent=hist_win):
+                if messagebox.askyesno(APP_NAME_AR, "Ø³ÙŠØªÙ… Ø­Ø°Ù Ø¬Ù…ÙŠØ¹ Ø§Ù„Ù†ØµÙˆØµ Ø§Ù„Ù…Ø­ÙÙˆØ¸Ø©. Ù‡Ù„ ØªØ±ÙŠØ¯ Ø§Ù„Ù…ØªØ§Ø¨Ø¹Ø©ØŸ", parent=hist_win):
                     self.c.history.clear()
                     render_history()
                     self._q.put(("refresh_main",))
 
             bar = tk.Frame(hist_win, bg="#eaf2f1", padx=10, pady=8)
             bar.pack(side="bottom", fill="x")
-            tk.Button(bar, text="نسخ آخر نص", command=copy_last).pack(side="right", padx=4)
-            tk.Button(bar, text="حذف جميع النصوص", command=clear_all, bg="#d9485f", fg="white",
+            tk.Button(bar, text="Ù†Ø³Ø® Ø¢Ø®Ø± Ù†Øµ", command=copy_last).pack(side="right", padx=4)
+            tk.Button(bar, text="Ø­Ø°Ù Ø¬Ù…ÙŠØ¹ Ø§Ù„Ù†ØµÙˆØµ", command=clear_all, bg="#d9485f", fg="white",
                       relief="flat", padx=12, pady=4).pack(side="left", padx=4)
             render_history()
             hist_win.lift()
@@ -265,7 +264,7 @@ class UIManager:
         def on_close_to_tray():
             if not self._minimized_notified:
                 self._minimized_notified = True
-                self.c._notify("لا يزال البرنامج يعمل في شريط المهام. اضغط الاختصار للإملاء أو اختر «خروج» لإنهائه.")
+                self.c._notify("Ù„Ø§ ÙŠØ²Ø§Ù„ Ø§Ù„Ø¨Ø±Ù†Ø§Ù…Ø¬ ÙŠØ¹Ù…Ù„ ÙÙŠ Ø´Ø±ÙŠØ· Ø§Ù„Ù…Ù‡Ø§Ù…. Ø§Ø¶ØºØ· Ø§Ù„Ø§Ø®ØªØµØ§Ø± Ù„Ù„Ø¥Ù…Ù„Ø§Ø¡ Ø£Ùˆ Ø§Ø®ØªØ± Â«Ø®Ø±ÙˆØ¬Â» Ù„Ø¥Ù†Ù‡Ø§Ø¦Ù‡.")
 
         def open_main():
             nonlocal main_win
@@ -330,9 +329,10 @@ class UIManager:
             except queue.Empty:
                 pass
             except Exception:
-                log.exception("خطأ في واجهة المستخدم")
+                log.exception("Ø®Ø·Ø£ ÙÙŠ ÙˆØ§Ø¬Ù‡Ø© Ø§Ù„Ù…Ø³ØªØ®Ø¯Ù…")
             root.after(50, poll)
 
         self._ready.set()
         root.after(50, poll)
         root.mainloop()
+
