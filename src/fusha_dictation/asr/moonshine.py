@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import logging
+import os
+import sys
 import threading
+from contextlib import ExitStack, redirect_stderr
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -115,9 +118,14 @@ class MoonshineEngine(Engine):
             transcriber = None
             try:
                 model_info = find_model_info("ar")
-                model_path, model_arch = download_model_from_info(
-                    model_info, cache_root=self._models_dir
-                )
+                with ExitStack() as stack:
+                    progress_stream = sys.stderr
+                    if progress_stream is None:
+                        progress_stream = stack.enter_context(open(os.devnull, "w", encoding="utf-8"))
+                    stack.enter_context(redirect_stderr(progress_stream))
+                    model_path, model_arch = download_model_from_info(
+                        model_info, cache_root=self._models_dir
+                    )
                 # Arabic uses a larger token rate than Latin-script languages.
                 transcriber = Transcriber(
                     model_path=model_path,

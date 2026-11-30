@@ -148,6 +148,31 @@ class TestASRAndFlow(unittest.TestCase):
         self.assertEqual(calls[0][0], "download")
         self.assertEqual(calls[1][0], "transcriber")
 
+    def test_moonshine_download_works_without_stderr(self):
+        cfg = config.build_default_config("offline")
+        cfg["local"]["allow_model_download"] = True
+        calls = []
+        fake_modules, _ = self._fake_moonshine_modules(calls)
+        download_module = fake_modules["moonshine_voice.download"]
+        original_download = download_module.download_model_from_info
+
+        def checked_download(*args, **kwargs):
+            import sys
+            self.assertIsNotNone(sys.stderr)
+            sys.stderr.write("progress test\\n")
+            return original_download(*args, **kwargs)
+
+        download_module.download_model_from_info = checked_download
+
+        with tempfile.TemporaryDirectory() as tmp:
+            eng = MoonshineEngine(cfg, Path(tmp))
+            with patch.dict("sys.modules", fake_modules), \
+                 patch("fusha_dictation.asr.moonshine.sys.stderr", None):
+                eng.load()
+
+        self.assertEqual(calls[0][0], "download")
+        self.assertEqual(calls[1][0], "transcriber")
+
     def test_moonshine_transcription_converts_audio_and_joins_lines(self):
         cfg = config.build_default_config("offline")
         cfg["local"]["allow_model_download"] = True
