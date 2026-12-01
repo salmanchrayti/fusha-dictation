@@ -38,6 +38,12 @@ PROVIDER_SPECS: dict[str, ProviderSpec] = {
 }
 
 
+def privacy_note_for_engine(engine_id: str) -> str:
+    """Return the active engine privacy notice without requiring GUI imports."""
+    spec = PROVIDER_SPECS.get(engine_id)
+    return spec.privacy_note_ar if spec else "لم يتم تحديد محرك التعرف."
+
+
 def list_providers(edition: str | None = None) -> list[ProviderSpec]:
     ed = edition or get_edition()
     order = ("local", "openai", "groq", "azure") if ed == EDITION_OFFLINE else ("openai", "groq", "azure", "local")
