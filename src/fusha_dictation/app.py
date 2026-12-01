@@ -47,7 +47,7 @@ def _foreground_window_pid(hwnd):
     user32.GetWindowThreadProcessId.argtypes = [
         wintypes.HWND, ctypes.POINTER(wintypes.DWORD)
     ]
-    user32.GetWindowThreadProcessId.restype = ctypes.wintypes.DWORD
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
     pid = ctypes.wintypes.DWORD()
     if not hwnd or not user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
         return None
@@ -57,7 +57,7 @@ def _foreground_window_pid(hwnd):
 def _current_foreground_window():
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     user32.GetForegroundWindow.argtypes = []
-    user32.GetForegroundWindow.restype = ctypes.wintypes.HWND
+    user32.GetForegroundWindow.restype = wintypes.HWND
     return user32.GetForegroundWindow()
 
 
