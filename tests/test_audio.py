@@ -3,10 +3,12 @@ from __future__ import annotations
 import array
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 
 from fusha_dictation.audio import (
     AudioDevice,
+    completed_wave_buffer_chunks,
     find_device_position,
     duration_seconds,
     list_input_devices,
@@ -28,6 +30,15 @@ class TestAudio(unittest.TestCase):
         self.assertEqual(find_device_position(devices, "Headset (WH-1000XM3)"), 1)
         self.assertEqual(find_device_position(devices, "1"), 1)
         self.assertEqual(find_device_position(devices, 99), 0)
+
+    def test_winmm_stop_drain_collects_done_nonempty_buffers_in_ring_order(self):
+        buffers = [
+            (SimpleNamespace(dwFlags=1, dwBytesRecorded=2), SimpleNamespace(raw=b"aa")),
+            (SimpleNamespace(dwFlags=0, dwBytesRecorded=0), SimpleNamespace(raw=b"")),
+            (SimpleNamespace(dwFlags=1, dwBytesRecorded=3), SimpleNamespace(raw=b"ccc")),
+            (SimpleNamespace(dwFlags=1, dwBytesRecorded=0), SimpleNamespace(raw=b"")),
+        ]
+        self.assertEqual(completed_wave_buffer_chunks(buffers, start_index=2), [b"ccc", b"aa"])
 
     def test_rms_handles_empty_and_pcm16(self):
         self.assertEqual(rms(array.array("h")), 0.0)
