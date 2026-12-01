@@ -132,9 +132,16 @@ def _open_clipboard():
     raise InjectionError("تعذر فتح الحافظة (تستخدمها نافذة أخرى).")
 
 
+def clipboard_snapshot_is_complete(skipped_formats, failed_formats) -> bool:
+    """لا نعدّ النسخة آمنة للاستعادة إذا تعذر حفظ أي صيغة موجودة."""
+    return not skipped_formats and not failed_formats
+
+
 def _snapshot() -> dict:
     wc = _open_clipboard()
     data = {}
+    skipped = []
+    failed = []
     try:
         fmt = 0
         while True:
@@ -142,15 +149,24 @@ def _snapshot() -> dict:
             if not fmt:
                 break
             if fmt in _SKIP_FORMATS:
+                skipped.append(fmt)
                 continue
             try:
                 val = wc.GetClipboardData(fmt)
                 if isinstance(val, (bytes, str)):
                     data[fmt] = val
+                else:
+                    failed.append(fmt)
             except Exception:
-                continue
+                failed.append(fmt)
     finally:
         wc.CloseClipboard()
+    if not clipboard_snapshot_is_complete(skipped, failed):
+        details = sorted(set(skipped + failed))
+        raise InjectionError(
+            "تحتوي الحافظة على صيغ لا يمكن حفظها واستعادتها بأمان "
+            f"(أرقام الصيغ: {details}). لم يتم تغيير الحافظة."
+        )
     return data
 
 
@@ -226,8 +242,13 @@ class Injector:
 
         backup = None
         if self.restore:
-            # لا نستبدل محتوى الحافظة ما لم نتمكن من حفظ نسخة قابلة للاستعادة.
-            backup = _snapshot()
+            # إذا احتوت الحافظة صيغة لا يمكن حفظها، نكتب النص مباشرة دون لمس الحافظة.
+            try:
+                backup = _snapshot()
+            except InjectionError as exc:
+                log.warning("تعذر حفظ الحافظة كاملة؛ سيُكتب النص مباشرة: %s", exc)
+                type_text(text)
+                return
         sequence_before = wc.GetClipboardSequenceNumber()
         sequence_after = None
         try:
