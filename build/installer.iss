@@ -62,7 +62,7 @@ Name: "autostart"; Description: "Start automatically with Windows (بدء الت
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\{#MyDisplayName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"; IconIndex: 0
+Name: "{group}\{#MyDisplayName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\_internal\assets\icon.ico"; IconIndex: 0
 Name: "{group}\Uninstall {#MyDisplayName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyDisplayName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icon.ico"; IconIndex: 0; Tasks: desktopicon
 
