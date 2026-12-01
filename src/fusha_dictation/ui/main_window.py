@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .. import config
-from ..asr import PROVIDER_SPECS
+from ..asr import PROVIDER_SPECS, privacy_note_for_engine
 from ..audio import find_device_position, list_input_devices
 from ..constants import APP_NAME_AR, APP_NAME_EN, AUTHOR, AUTHOR_AR, VERSION, edition_label
 from ..hotkeys import format_hotkey
@@ -87,11 +87,10 @@ class MainWindow:
             bg=PRIMARY, fg="#fff0c2", font=("Segoe UI", 9, "bold"), anchor="e",
         ).pack(fill="x", pady=(5, 0))
 
-        tk.Label(
-            hdr,
-            text=f"إملاء عربي محلي · يعمل دون إنترنت  |  الإصدار {VERSION} · {edition_label()}",
-            bg=PRIMARY, fg="#d7f5ef", font=FONT_SMALL, anchor="e",
-        ).pack(fill="x", pady=(7, 0))
+        self.lbl_header_privacy = tk.Label(
+            hdr, text="", bg=PRIMARY, fg="#d7f5ef", font=FONT_SMALL, anchor="e",
+        )
+        self.lbl_header_privacy.pack(fill="x", pady=(7, 0))
 
         body = tk.Frame(self.win, bg=BG, padx=20, pady=14)
         body.pack(fill="both", expand=True)
@@ -158,7 +157,7 @@ class MainWindow:
         tk.Label(lang_row, text="لغة التعرف:", bg=SURFACE, fg=TEXT, font=FONT_BODY).pack(side="right")
         lang_cb = ttk.Combobox(
             lang_row,
-            values=["ar", "ar-SA", "ar-EG", "ar-AE", "ar-MA"],
+            values=["ar"],
             textvariable=self._lang_var,
             state="readonly",
             width=12,
@@ -242,8 +241,15 @@ class MainWindow:
 
         eng_desc = c._engine.describe() if c._engine else "غير مهيأ"
         self.lbl_engine.config(text=f"محرك التعرف: {eng_desc}")
-        spec = PROVIDER_SPECS.get(c.cfg["engine"])
-        self.lbl_privacy.config(text=f"الخصوصية: {spec.privacy_note_ar if spec else ''}")
+        engine_id = c.cfg.get("engine", "local")
+        spec = PROVIDER_SPECS.get(engine_id)
+        self.lbl_privacy.config(text=f"الخصوصية: {privacy_note_for_engine(engine_id)}")
+        if spec and spec.is_cloud:
+            provider = {"openai": "OpenAI", "groq": "Groq", "azure": "Microsoft Azure"}.get(engine_id, spec.label_ar)
+            header_privacy = f"إملاء عربي سحابي · يُرسل الصوت إلى {provider}"
+        else:
+            header_privacy = "إملاء عربي محلي · يعمل دون إنترنت"
+        self.lbl_header_privacy.config(text=f"{header_privacy}  |  الإصدار {VERSION} · {edition_label()}")
         if c._engine and getattr(c._engine, "is_cloud", False):
             self.cloud_btn.config(state="normal")
         else:
