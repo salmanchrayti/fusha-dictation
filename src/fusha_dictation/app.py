@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+from ctypes import wintypes
 import logging
 import os
 import subprocess
@@ -39,7 +40,7 @@ def select_external_window(current_hwnd, process_id: int, get_window_pid, previo
 def _foreground_window_pid(hwnd):
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     user32.GetWindowThreadProcessId.argtypes = [
-        ctypes.wintypes.HWND, ctypes.POINTER(ctypes.wintypes.DWORD)
+        wintypes.HWND, ctypes.POINTER(wintypes.DWORD)
     ]
     user32.GetWindowThreadProcessId.restype = ctypes.wintypes.DWORD
     pid = ctypes.wintypes.DWORD()
@@ -53,8 +54,6 @@ def _current_foreground_window():
     user32.GetForegroundWindow.argtypes = []
     user32.GetForegroundWindow.restype = ctypes.wintypes.HWND
     return user32.GetForegroundWindow()
-
-
 
 
 class Controller:
