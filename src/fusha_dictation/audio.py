@@ -318,6 +318,22 @@ class _WAVEHDR(ctypes.Structure):
     ]
 
 
+def completed_wave_buffer_chunks(buffers, start_index: int = 0) -> list[bytes]:
+    """Return completed PCM payloads in cyclic capture order, excluding empty buffers."""
+    if not buffers:
+        return []
+    count = len(buffers)
+    chunks = []
+    for offset in range(count):
+        _index = (start_index + offset) % count
+        header, raw_buffer = buffers[_index]
+        if header.dwFlags & WHDR_DONE:
+            length = int(header.dwBytesRecorded)
+            if length > 0:
+                chunks.append(raw_buffer.raw[:length])
+    return chunks
+
+
 class _WinMMRecorderBackend:
     """مسجل صوتي خفيف مبني على winmm.dll دون أي مكتبات خارجية."""
 
@@ -339,6 +355,7 @@ class _WinMMRecorderBackend:
         self._stop_evt = threading.Event()
         self._thread: threading.Thread | None = None
         self._buffers: list[tuple[_WAVEHDR, ctypes.Array]] = []
+        self._next_buffer_index = 0
         self._closed = False
 
     def start(self) -> None:
@@ -417,7 +434,10 @@ class _WinMMRecorderBackend:
             if self._stop_evt.is_set():
                 break
             got_any = False
-            for hdr, raw_buf in self._buffers:
+            count = len(self._buffers)
+            for offset in range(count):
+                index = (self._next_buffer_index + offset) % count
+                hdr, raw_buf = self._buffers[index]
                 if hdr.dwFlags & WHDR_DONE:
                     got_any = True
                     last_audio = time.monotonic()
@@ -427,6 +447,7 @@ class _WinMMRecorderBackend:
                         self._on_chunk(data, rms(data))
                     hdr.dwFlags &= ~WHDR_DONE
                     hdr.dwBytesRecorded = 0
+                    self._next_buffer_index = (index + 1) % count
                     if not self._stop_evt.is_set():
                         err = self._winmm.waveInAddBuffer(self._hwi, ctypes.byref(hdr), ctypes.sizeof(hdr))
                         if err != 0 and not self._stop_evt.is_set():
@@ -453,7 +474,13 @@ class _WinMMRecorderBackend:
             except Exception:
                 pass
         if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=1.5)
+            # The worker exits promptly after the stop event; join fully before
+            # touching headers so it cannot race with the final buffer drain.
+            self._thread.join()
+        # waveInReset marks every queued header WHDR_DONE. Drain the remaining
+        # non-empty buffers before unpreparing them, in cyclic capture order.
+        for data in completed_wave_buffer_chunks(self._buffers, self._next_buffer_index):
+            self._on_chunk(data, rms(data))
         self._cleanup_handles()
 
     def _cleanup_handles(self) -> None:
