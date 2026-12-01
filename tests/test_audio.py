@@ -6,7 +6,9 @@ import unittest
 from pathlib import Path
 
 from fusha_dictation.audio import (
-    AudioDevice,\n    find_device_position,\n    duration_seconds,
+    AudioDevice,
+    find_device_position,
+    duration_seconds,
     list_input_devices,
     load_wav_16k,
     rms,
