@@ -157,7 +157,7 @@ class MainWindow:
         tk.Label(lang_row, text="لغة التعرف:", bg=SURFACE, fg=TEXT, font=FONT_BODY).pack(side="right")
         lang_cb = ttk.Combobox(
             lang_row,
-            values=["ar", "ar-SA", "ar-EG", "ar-AE", "ar-MA"],
+            values=["ar"],
             textvariable=self._lang_var,
             state="readonly",
             width=12,
