@@ -48,6 +48,30 @@ jobs:
           FUSHA_EDITION: lite
         run: pytest -q
 
+  package-validation:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-offline.txt -r requirements-dev.txt
+          pip install -e .
+      - name: Ensure Inno Setup 6 is installed
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Build and validate both editions and installers
+        shell: pwsh
+        run: pwsh build/build_exe.ps1 -Edition All -BuildInstaller
+
   build:
     if: github.event_name != 'pull_request'
     needs: [tests, tests-lite]
