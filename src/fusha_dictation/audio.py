@@ -435,8 +435,9 @@ class _WinMMRecorderBackend:
                 break
             got_any = False
             count = len(self._buffers)
+            start_index = self._next_buffer_index
             for offset in range(count):
-                index = (self._next_buffer_index + offset) % count
+                index = (start_index + offset) % count
                 hdr, raw_buf = self._buffers[index]
                 if hdr.dwFlags & WHDR_DONE:
                     got_any = True
