@@ -86,8 +86,12 @@ foreach ($ed in $editions) {
     if (-not (Test-Path $exePath -PathType Leaf)) { throw "Build reported success, but the expected executable is missing: $exePath" }
     if ((Get-Item $exePath).Length -lt 1MB) { throw "The generated executable is unexpectedly small: $exePath" }
 
-    $iconPath = Join-Path $distPath "assets\icon.ico"
-    if (-not (Test-IconFile $iconPath)) { throw "Packaged icon is missing or invalid: $iconPath" }
+    $iconCandidates = @(
+        (Join-Path $distPath "assets\icon.ico"),
+        (Join-Path $distPath "_internal\assets\icon.ico")
+    )
+    $iconPath = $iconCandidates | Where-Object { Test-IconFile $_ } | Select-Object -First 1
+    if (-not $iconPath) { throw "Packaged icon is missing or invalid. Checked: $($iconCandidates -join ', ')" }
     $associatedIcon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $exePath).Path)
     if ($null -eq $associatedIcon) { throw "No readable associated icon was found in $exePath" }
     $associatedIcon.Dispose()
