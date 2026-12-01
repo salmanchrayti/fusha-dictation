@@ -42,6 +42,11 @@ def should_recover_error(previous_state: State, engine_available: bool) -> bool:
     return engine_available and previous_state != State.LOADING
 
 
+def can_start_recording(state: State, engine_ready: bool) -> bool:
+    """Whether a user-triggered recording can safely start."""
+    return engine_ready and state not in (State.LOADING, State.LISTENING, State.PROCESSING)
+
+
 def _foreground_window_pid(hwnd):
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     user32.GetWindowThreadProcessId.argtypes = [
@@ -235,7 +240,7 @@ class Controller:
                 self._finish_recording()
             elif self.state == State.PROCESSING:
                 self._notify("جاري معالجة التسجيل السابق، يرجى الانتظار.")
-            elif self.state == State.LOADING or self._engine is None:
+            elif not can_start_recording(self.state, self._engine_ready):
                 self._notify("المحرك لم يصبح جاهزاً بعد. انتظر اكتمال التحميل.")
             else:
                 self._begin_recording()
@@ -243,6 +248,9 @@ class Controller:
     def run_test(self) -> None:
         with self._lock:
             if self._shutdown.is_set() or self.state in (State.LISTENING, State.PROCESSING):
+                return
+            if not can_start_recording(self.state, self._engine_ready):
+                self._notify("المحرك لم يصبح جاهزاً بعد. انتظر اكتمال التحميل.")
                 return
             self._begin_recording(test=True, limit=4.0)
 
