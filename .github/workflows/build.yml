@@ -103,9 +103,9 @@ jobs:
           $portableFolders = @("dist/FushaDictation-Lite", "dist/FushaDictation-Offline")
           foreach ($folder in $portableFolders) {
             $exe = Join-Path $folder "FushaDictation.exe"
-            $icon = Join-Path $folder "assets/icon.ico"
+            $iconCandidates = @((Join-Path $folder "assets/icon.ico"), (Join-Path $folder "_internal/assets/icon.ico"))
             if (-not (Test-Path $exe -PathType Leaf)) { throw "Missing portable executable: $exe" }
-            if (-not (Test-Path $icon -PathType Leaf)) { throw "Missing portable icon: $icon" }
+            if (-not ($iconCandidates | Where-Object { Test-Path $_ -PathType Leaf })) { throw "Missing portable icon. Checked: $($iconCandidates -join ', ')" }
             Copy-Item "build/create_portable_shortcut.ps1" (Join-Path $folder "Create-Desktop-Shortcut.ps1") -Force
             $associated = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $exe).Path)
             if ($null -eq $associated) { throw "No readable executable icon: $exe" }
