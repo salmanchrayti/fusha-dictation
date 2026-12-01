@@ -1,7 +1,9 @@
 """المتحكم الرئيسي: يربط الاختصار والتسجيل والتعرف والمعالجة والحقن والواجهة."""
 from __future__ import annotations
 
+import ctypes
 import logging
+import os
 import subprocess
 import threading
 
@@ -17,6 +19,42 @@ from .states import State
 from .tray import TrayUI
 
 log = logging.getLogger(__name__)
+
+
+def select_external_window(current_hwnd, process_id: int, get_window_pid, previous_hwnd=None):
+    """اختر آخر نافذة خارجية صالحة، وتجاهل نوافذ عملية التطبيق نفسها."""
+    for hwnd in (current_hwnd, previous_hwnd):
+        if not hwnd:
+            continue
+        try:
+            owner = get_window_pid(hwnd)
+        except Exception:
+            log.debug("تعذر تحديد مالك نافذة الإدخال", exc_info=True)
+            continue
+        if owner not in (None, 0, process_id):
+            return hwnd
+    return None
+
+
+def _foreground_window_pid(hwnd):
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetWindowThreadProcessId.argtypes = [
+        ctypes.wintypes.HWND, ctypes.POINTER(ctypes.wintypes.DWORD)
+    ]
+    user32.GetWindowThreadProcessId.restype = ctypes.wintypes.DWORD
+    pid = ctypes.wintypes.DWORD()
+    if not hwnd or not user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
+        return None
+    return pid.value
+
+
+def _current_foreground_window():
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetForegroundWindow.argtypes = []
+    user32.GetForegroundWindow.restype = ctypes.wintypes.HWND
+    return user32.GetForegroundWindow()
+
+
 
 
 class Controller:
@@ -219,10 +257,11 @@ class Controller:
             return
         # نحفظ نافذة الإدخال التي كانت نشطة قبل بدء التسجيل؛ الأداة العائمة لا تأخذ التركيز.
         try:
-            import ctypes
-            self._target_hwnd = ctypes.windll.user32.GetForegroundWindow()
+            self._target_hwnd = select_external_window(
+                _current_foreground_window(), os.getpid(), _foreground_window_pid, self._target_hwnd
+            )
         except Exception:
-            self._target_hwnd = None
+            log.debug("تعذر التقاط نافذة الإدخال", exc_info=True)
         a = self.cfg["audio"]
         self._beep(880, block=True)  # قبل فتح الميكروفون حتى لا يُسجَّل الصفير
         rec = Recorder(
@@ -253,12 +292,11 @@ class Controller:
     def _finish_recording(self) -> None:
         # نلتقط النافذة النشطة لحظة الإيقاف أيضاً؛ يسمح ذلك للمستخدم باختيار حقل الإدخال أثناء التسجيل.
         try:
-            import ctypes
-            active = ctypes.windll.user32.GetForegroundWindow()
-            if active:
-                self._target_hwnd = active
+            self._target_hwnd = select_external_window(
+                _current_foreground_window(), os.getpid(), _foreground_window_pid, self._target_hwnd
+            )
         except Exception:
-            pass
+            log.debug("تعذر تحديث نافذة الإدخال عند الإيقاف", exc_info=True)
         if self._timer:
             self._timer.cancel()
             self._timer = None
