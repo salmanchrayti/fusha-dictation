@@ -25,6 +25,30 @@ if (-not (Test-Path "assets/icon.ico")) {
     if ($LASTEXITCODE -ne 0) { throw "Icon generation failed." }
 }
 
+function Test-IconFile([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Path))
+    if ($bytes.Length -lt 22) { return $false }
+    $reserved = [BitConverter]::ToUInt16($bytes, 0)
+    $type = [BitConverter]::ToUInt16($bytes, 2)
+    $count = [BitConverter]::ToUInt16($bytes, 4)
+    if ($reserved -ne 0 -or $type -ne 1 -or $count -lt 1) { return $false }
+    if (6 + (16 * $count) -gt $bytes.Length) { return $false }
+    for ($i = 0; $i -lt $count; $i++) {
+        $entry = 6 + (16 * $i)
+        $size = [BitConverter]::ToUInt32($bytes, $entry + 8)
+        $offset = [BitConverter]::ToUInt32($bytes, $entry + 12)
+        if ($size -lt 1 -or $offset -lt 6 + (16 * $count) -or [uint64]$offset + [uint64]$size -gt [uint64]$bytes.Length) { return $false }
+    }
+    return $true
+}
+
+if (-not (Test-IconFile "assets/icon.ico")) {
+    & $python.Source tools/make_icon.py
+    if ($LASTEXITCODE -ne 0) { throw "Icon generation failed." }
+}
+if (-not (Test-IconFile "assets/icon.ico")) { throw "assets/icon.ico is missing or invalid." }
+
 $editions = if ($Edition -eq "All") { @("Lite", "Offline") } else { @($Edition) }
 
 function Find-ISCC {
@@ -61,6 +85,12 @@ foreach ($ed in $editions) {
     $exePath = Join-Path $distPath "FushaDictation.exe"
     if (-not (Test-Path $exePath -PathType Leaf)) { throw "Build reported success, but the expected executable is missing: $exePath" }
     if ((Get-Item $exePath).Length -lt 1MB) { throw "The generated executable is unexpectedly small: $exePath" }
+
+    $iconPath = Join-Path $distPath "assets\icon.ico"
+    if (-not (Test-IconFile $iconPath)) { throw "Packaged icon is missing or invalid: $iconPath" }
+    $associatedIcon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $exePath).Path)
+    if ($null -eq $associatedIcon) { throw "No readable associated icon was found in $exePath" }
+    $associatedIcon.Dispose()
 
     # فحص تشغيل صامت مناسب لنسخة Windows GUI التي لا تملك نافذة طرفية.
     & $exePath --build-smoke-test
