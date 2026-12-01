@@ -48,6 +48,30 @@ jobs:
           FUSHA_EDITION: lite
         run: pytest -q
 
+  package-validation:
+    if: github.event_name == 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-offline.txt -r requirements-dev.txt
+          pip install -e .
+      - name: Ensure Inno Setup 6 is installed
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "${env:ProgramFiles(x86)}\\Inno Setup 6\\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Build and validate both editions and installers
+        shell: pwsh
+        run: pwsh build/build_exe.ps1 -Edition All -BuildInstaller
+
   build:
     if: github.event_name != 'pull_request'
     needs: [tests, tests-lite]
@@ -73,9 +97,20 @@ jobs:
           }
       - name: Build Lite and Offline EXEs and Installers
         run: pwsh build/build_exe.ps1 -Edition All -BuildInstaller
-      - name: Verify release files
+      - name: Prepare and verify portable bundles and release checksums
         shell: pwsh
         run: |
+          $portableFolders = @("dist/FushaDictation-Lite", "dist/FushaDictation-Offline")
+          foreach ($folder in $portableFolders) {
+            $exe = Join-Path $folder "FushaDictation.exe"
+            $iconCandidates = @((Join-Path $folder "assets/icon.ico"), (Join-Path $folder "_internal/assets/icon.ico"))
+            if (-not (Test-Path $exe -PathType Leaf)) { throw "Missing portable executable: $exe" }
+            if (-not ($iconCandidates | Where-Object { Test-Path $_ -PathType Leaf })) { throw "Missing portable icon. Checked: $($iconCandidates -join ', ')" }
+            Copy-Item "build/create_portable_shortcut.ps1" (Join-Path $folder "Create-Desktop-Shortcut.ps1") -Force
+            $associated = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $exe).Path)
+            if ($null -eq $associated) { throw "No readable executable icon: $exe" }
+            $associated.Dispose()
+          }
           $required = @(
             "dist/FushaDictation-Lite/FushaDictation.exe",
             "dist/FushaDictation-Offline/FushaDictation.exe",
@@ -88,6 +123,19 @@ jobs:
             if ($item.Length -lt 1MB) { throw "Release file is unexpectedly small: $file ($($item.Length) bytes)" }
             Write-Host "$file : $($item.Length) bytes"
           }
+          if (Test-Path "dist/FushaDictation-Portable-Bundles.zip") { Remove-Item "dist/FushaDictation-Portable-Bundles.zip" -Force }
+          Compress-Archive -Path $portableFolders -DestinationPath "dist/FushaDictation-Portable-Bundles.zip" -CompressionLevel Optimal
+          $releaseFiles = @(
+            "dist/FushaDictation-Lite-Setup.exe",
+            "dist/FushaDictation-Offline-Setup.exe",
+            "dist/FushaDictation-Portable-Bundles.zip"
+          )
+          $hashLines = foreach ($file in $releaseFiles) {
+            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $hashLines | Set-Content -LiteralPath "dist/SHA256SUMS.txt" -Encoding ASCII
+          Get-Content "dist/SHA256SUMS.txt"
       - name: Upload Lite Installer
         uses: actions/upload-artifact@v4
         with:
@@ -107,6 +155,8 @@ jobs:
           path: |
             dist/FushaDictation-Lite
             dist/FushaDictation-Offline
+            dist/FushaDictation-Portable-Bundles.zip
+            dist/SHA256SUMS.txt
           if-no-files-found: error
       - name: Create GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
@@ -115,4 +165,6 @@ jobs:
           files: |
             dist/FushaDictation-Lite-Setup.exe
             dist/FushaDictation-Offline-Setup.exe
+            dist/FushaDictation-Portable-Bundles.zip
+            dist/SHA256SUMS.txt
           generate_release_notes: true
