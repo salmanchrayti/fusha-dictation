@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import unittest
 
-from fusha_dictation.app import select_external_window
+from fusha_dictation.app import select_external_window, should_recover_error
+from fusha_dictation.states import State
 
 
 class TestForegroundWindowSelection(unittest.TestCase):
@@ -17,6 +18,15 @@ class TestForegroundWindowSelection(unittest.TestCase):
     def test_rejects_previous_window_owned_by_same_process(self):
         owners = {10: 100, 20: 100}
         self.assertIsNone(select_external_window(20, 100, owners.get, 10))
+
+    def test_runtime_error_recovers_when_engine_exists(self):
+        self.assertTrue(should_recover_error(State.PROCESSING, True))
+        self.assertTrue(should_recover_error(State.READY, True))
+
+    def test_engine_loading_error_does_not_auto_recover(self):
+        self.assertFalse(should_recover_error(State.LOADING, True))
+        self.assertFalse(should_recover_error(State.LOADING, False))
+        self.assertFalse(should_recover_error(State.READY, False))
 
 
 if __name__ == "__main__":
