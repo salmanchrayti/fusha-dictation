@@ -71,6 +71,7 @@ class Controller:
         self._recorder: Recorder | None = None
         self._timer: threading.Timer | None = None
         self._engine = None
+        self._engine_ready = False
         self._injector = None
         self._hotkey: GlobalHotkey | None = None
         self._test_mode = False
@@ -106,6 +107,7 @@ class Controller:
         self._injector = Injector(cfg["injection"])
 
         old_engine, self._engine = self._engine, None
+        self._engine_ready = False
         if old_engine is not None:
             try:
                 old_engine.unload()
@@ -172,6 +174,7 @@ class Controller:
         with self._lock:
             if self._shutdown.is_set() or generation != self._generation:
                 return
+            self._engine_ready = True
             if self.state == State.LOADING:
                 self._set_state(State.READY)
         self._notify(f"جاهز. اضغط {self.cfg['hotkey']} لبدء الاستماع وإيقافه.")
@@ -386,7 +389,7 @@ class Controller:
         log.error(text)
         with self._lock:
             previous_state = self.state
-            engine_available = self._engine is not None
+            engine_available = self._engine_ready
             self._set_state(State.ERROR, text if len(text) < 60 else State.ERROR.label, autohide=4.0)
         self._notify(text)
         if should_recover_error(previous_state, engine_available):
