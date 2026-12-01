@@ -55,7 +55,7 @@ class TestHistory(unittest.TestCase):
     def test_legacy_entries_receive_deterministic_ids_and_can_be_deleted(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "history.jsonl"
-            path.write_text('{"text":"قديم","engine":"local"}\\n{"text":"قديم","engine":"local"}\\n', encoding="utf-8")
+            path.write_text('{"text":"قديم","engine":"local"}\n{"text":"قديم","engine":"local"}\n', encoding="utf-8")
             history = History(path, {"enabled": True, "max_entries": 10})
             before = history.recent()
             self.assertEqual(before[0]["id"], history.recent()[0]["id"])
