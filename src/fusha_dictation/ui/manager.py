@@ -297,7 +297,7 @@ class UIManager:
 
         def open_about():
             nonlocal about_win
-            about_win = open_about_dialog(root, about_win)
+            about_win = open_about_dialog(root, about_win, self.c.cfg.get('engine', 'local'))
 
         def poll():
             try:
