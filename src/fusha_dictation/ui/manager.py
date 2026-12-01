@@ -215,9 +215,8 @@ class UIManager:
                     tk.Label(inner, text="لا توجد نصوص محفوظة في السجل.", bg="#ffffff", fg="#587170",
                              font=("Segoe UI", 11), padx=16, pady=22).pack(fill="x", pady=5)
                     return
-                # يحتفظ recent بالترتيب الزمني؛ نعرض الأحدث أولاً مع فهرسه الحقيقي للحذف.
-                for chronological_index in range(len(current) - 1, -1, -1):
-                    item = current[chronological_index]
+                # يحتفظ recent بالترتيب الزمني؛ نعرض الأحدث أولاً ونحذف بمعرّف ثابت.
+                for item in reversed(current):
                     card = tk.Frame(inner, bg="white", padx=12, pady=9,
                                     highlightbackground="#d6e5e2", highlightthickness=1)
                     card.pack(fill="x", pady=5)
@@ -225,10 +224,10 @@ class UIManager:
                     row.pack(fill="x")
                     tk.Label(row, text=item.get("time", ""), bg="white", fg="#6b7280",
                              font=("Segoe UI", 9), anchor="e").pack(side="right", fill="x", expand=True)
-                    def delete_one(index=chronological_index):
+                    def delete_one(entry_id=item.get("id", "")):
                         from tkinter import messagebox
                         if messagebox.askyesno(APP_NAME_AR, "هل تريد حذف هذا النص من السجل؟", parent=hist_win):
-                            self.c.history.delete_at(index)
+                            self.c.history.delete_by_id(entry_id)
                             render_history()
                             self._q.put(("refresh_main",))
                     tk.Button(row, text="حذف", command=delete_one, bg="#d9485f", fg="white",
@@ -297,7 +296,7 @@ class UIManager:
 
         def open_about():
             nonlocal about_win
-            about_win = open_about_dialog(root, about_win)
+            about_win = open_about_dialog(root, about_win, self.c.cfg.get('engine', 'local'))
 
         def poll():
             try:

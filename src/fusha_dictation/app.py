@@ -1,7 +1,10 @@
 """المتحكم الرئيسي: يربط الاختصار والتسجيل والتعرف والمعالجة والحقن والواجهة."""
 from __future__ import annotations
 
+import ctypes
+from ctypes import wintypes
 import logging
+import os
 import subprocess
 import threading
 
@@ -19,6 +22,50 @@ from .tray import TrayUI
 log = logging.getLogger(__name__)
 
 
+def select_external_window(current_hwnd, process_id: int, get_window_pid, previous_hwnd=None):
+    """اختر آخر نافذة خارجية صالحة، وتجاهل نوافذ عملية التطبيق نفسها."""
+    for hwnd in (current_hwnd, previous_hwnd):
+        if not hwnd:
+            continue
+        try:
+            owner = get_window_pid(hwnd)
+        except Exception:
+            log.debug("تعذر تحديد مالك نافذة الإدخال", exc_info=True)
+            continue
+        if owner not in (None, 0, process_id):
+            return hwnd
+    return None
+
+
+def should_recover_error(previous_state: State, engine_available: bool) -> bool:
+    """Runtime errors may clear after a delay; engine-loading errors must remain visible."""
+    return engine_available and previous_state != State.LOADING
+
+
+def can_start_recording(state: State, engine_ready: bool) -> bool:
+    """Whether a user-triggered recording can safely start."""
+    return engine_ready and state not in (State.LOADING, State.LISTENING, State.PROCESSING)
+
+
+def _foreground_window_pid(hwnd):
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetWindowThreadProcessId.argtypes = [
+        wintypes.HWND, ctypes.POINTER(wintypes.DWORD)
+    ]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    pid = wintypes.DWORD()
+    if not hwnd or not user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
+        return None
+    return pid.value
+
+
+def _current_foreground_window():
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.GetForegroundWindow.argtypes = []
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    return user32.GetForegroundWindow()
+
+
 class Controller:
     def __init__(self, start_view: str | None = None):
         config.load_env()
@@ -29,6 +76,7 @@ class Controller:
         self._recorder: Recorder | None = None
         self._timer: threading.Timer | None = None
         self._engine = None
+        self._engine_ready = False
         self._injector = None
         self._hotkey: GlobalHotkey | None = None
         self._test_mode = False
@@ -64,6 +112,7 @@ class Controller:
         self._injector = Injector(cfg["injection"])
 
         old_engine, self._engine = self._engine, None
+        self._engine_ready = False
         if old_engine is not None:
             try:
                 old_engine.unload()
@@ -130,6 +179,7 @@ class Controller:
         with self._lock:
             if self._shutdown.is_set() or generation != self._generation:
                 return
+            self._engine_ready = True
             if self.state == State.LOADING:
                 self._set_state(State.READY)
         self._notify(f"جاهز. اضغط {self.cfg['hotkey']} لبدء الاستماع وإيقافه.")
@@ -190,7 +240,7 @@ class Controller:
                 self._finish_recording()
             elif self.state == State.PROCESSING:
                 self._notify("جاري معالجة التسجيل السابق، يرجى الانتظار.")
-            elif self.state == State.LOADING or self._engine is None:
+            elif not can_start_recording(self.state, self._engine_ready):
                 self._notify("المحرك لم يصبح جاهزاً بعد. انتظر اكتمال التحميل.")
             else:
                 self._begin_recording()
@@ -198,6 +248,9 @@ class Controller:
     def run_test(self) -> None:
         with self._lock:
             if self._shutdown.is_set() or self.state in (State.LISTENING, State.PROCESSING):
+                return
+            if not can_start_recording(self.state, self._engine_ready):
+                self._notify("المحرك لم يصبح جاهزاً بعد. انتظر اكتمال التحميل.")
                 return
             self._begin_recording(test=True, limit=4.0)
 
@@ -219,10 +272,11 @@ class Controller:
             return
         # نحفظ نافذة الإدخال التي كانت نشطة قبل بدء التسجيل؛ الأداة العائمة لا تأخذ التركيز.
         try:
-            import ctypes
-            self._target_hwnd = ctypes.windll.user32.GetForegroundWindow()
+            self._target_hwnd = select_external_window(
+                _current_foreground_window(), os.getpid(), _foreground_window_pid, self._target_hwnd
+            )
         except Exception:
-            self._target_hwnd = None
+            log.debug("تعذر التقاط نافذة الإدخال", exc_info=True)
         a = self.cfg["audio"]
         self._beep(880, block=True)  # قبل فتح الميكروفون حتى لا يُسجَّل الصفير
         rec = Recorder(
@@ -253,12 +307,11 @@ class Controller:
     def _finish_recording(self) -> None:
         # نلتقط النافذة النشطة لحظة الإيقاف أيضاً؛ يسمح ذلك للمستخدم باختيار حقل الإدخال أثناء التسجيل.
         try:
-            import ctypes
-            active = ctypes.windll.user32.GetForegroundWindow()
-            if active:
-                self._target_hwnd = active
+            self._target_hwnd = select_external_window(
+                _current_foreground_window(), os.getpid(), _foreground_window_pid, self._target_hwnd
+            )
         except Exception:
-            pass
+            log.debug("تعذر تحديث نافذة الإدخال عند الإيقاف", exc_info=True)
         if self._timer:
             self._timer.cancel()
             self._timer = None
@@ -343,8 +396,12 @@ class Controller:
     def _error(self, text: str) -> None:
         log.error(text)
         with self._lock:
+            previous_state = self.state
+            engine_available = self._engine_ready
             self._set_state(State.ERROR, text if len(text) < 60 else State.ERROR.label, autohide=4.0)
         self._notify(text)
+        if should_recover_error(previous_state, engine_available):
+            self._revert_later(State.ERROR, 4.1)
 
     def _revert_later(self, expected: State, delay: float) -> None:
         generation = self._generation

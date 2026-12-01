@@ -9,7 +9,7 @@ from tkinter import messagebox, ttk
 from .. import autostart, config, credentials, postprocess
 from ..asr import PROVIDER_SPECS, TranscriptionError, create_engine
 from ..asr.moonshine import MODEL_CATALOG, is_model_cached
-from ..audio import AudioDevice, Recorder, RecorderError, duration_seconds, list_input_devices, rms
+from ..audio import AudioDevice, Recorder, RecorderError, duration_seconds, find_device_position, list_input_devices, rms
 from ..constants import APP_NAME_AR, APP_NAME_EN, AUTHOR, AUTHOR_AR, edition_label, get_edition, has_offline_runtime
 from ..hotkeys import PRESET_HOTKEYS, format_hotkey, test_hotkey_available
 from .theme import (
@@ -419,11 +419,7 @@ class SetupWizard:
         labels = [d.name for d in self._devices]
         cb = ttk.Combobox(card, values=labels, textvariable=self.mic_choice_var, state="readonly", justify="right")
         cur = self.draft["audio"].get("input_device")
-        sel_idx = 0
-        for i, d in enumerate(self._devices):
-            if cur is not None and (d.index == cur or str(cur).lower() in d.name.lower()):
-                sel_idx = i
-                break
+        sel_idx = find_device_position(self._devices, cur)
         cb.current(sel_idx)
         cb.pack(fill="x", pady=(0, 14))
 

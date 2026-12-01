@@ -10,15 +10,21 @@ from fusha_dictation.injector import InjectionError, Injector
 
 
 class TestInjector(unittest.TestCase):
-    def test_restore_mode_does_not_overwrite_clipboard_when_backup_fails(self):
+    def test_restore_mode_types_text_when_clipboard_backup_is_incomplete(self):
         clipboard = types.SimpleNamespace(GetClipboardSequenceNumber=lambda: 1)
         called = []
         with patch.dict(sys.modules, {"win32clipboard": clipboard}), \
-             patch.object(injector, "_snapshot", side_effect=InjectionError("busy")), \
-             patch.object(injector, "_set_text", side_effect=lambda text: called.append(text)):
-            with self.assertRaises(InjectionError):
-                Injector({"mode": "paste", "restore_clipboard": True})._paste("مرحبا")
-        self.assertEqual(called, [])
+             patch.object(injector, "_snapshot", side_effect=InjectionError("unsafe formats")), \
+             patch.object(injector, "type_text", side_effect=lambda text: called.append(text)), \
+             patch.object(injector, "_set_text") as set_text:
+            Injector({"mode": "paste", "restore_clipboard": True})._paste("مرحبا")
+        self.assertEqual(called, ["مرحبا"])
+        set_text.assert_not_called()
+
+    def test_clipboard_snapshot_completeness_requires_no_skipped_or_failed_formats(self):
+        self.assertTrue(injector.clipboard_snapshot_is_complete([], []))
+        self.assertFalse(injector.clipboard_snapshot_is_complete([15], []))
+        self.assertFalse(injector.clipboard_snapshot_is_complete([], [13]))
 
     def test_paste_restores_clipboard_even_when_send_ctrl_v_fails(self):
         seq = [10]
@@ -72,8 +78,19 @@ class TestInjector(unittest.TestCase):
                 if "Access is denied" in str(exc) or "(5," in str(exc):
                     self.skipTest("بيئة التشغيل الحالية لا تسمح بالكتابة إلى الحافظة (Access Denied)")
                 raise
-            snap = injector._snapshot()
-            self.assertEqual(snap.get(13), "اختبار صوت الفصحى 123")
+
+            # Windows may synthesize CF_TEXT/CF_OEMTEXT/CF_LOCALE alongside
+            # CF_UNICODETEXT. Those formats are deliberately treated as an
+            # incomplete snapshot: restoring only part of the clipboard would
+            # silently destroy clipboard data. Accept that safe rejection, or
+            # a complete snapshot on Windows versions that expose only
+            # serializable formats.
+            try:
+                snapshot = injector._snapshot()
+            except InjectionError as exc:
+                self.assertIn("أرقام الصيغ", str(exc))
+            else:
+                self.assertEqual(snapshot.get(13), "اختبار صوت الفصحى 123")
         finally:
             injector._restore(before)
 

@@ -192,6 +192,8 @@ def _validate_config(cfg: dict) -> dict:
         cfg["hotkey"] = defaults["hotkey"]
     if not isinstance(cfg.get("language"), str) or not cfg["language"].strip():
         cfg["language"] = "ar"
+    else:
+        cfg["language"] = cfg["language"].strip().split("-", 1)[0].lower()
 
     audio = cfg["audio"]
     audio["samplerate"] = 16000

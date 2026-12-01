@@ -250,6 +250,30 @@ def list_input_devices() -> list[AudioDevice]:
         return _winmm_list_devices()
 
 
+def find_device_position(devices: list[AudioDevice], current: int | str | None) -> int:
+    """يعيد موضع الجهاز المحدد دون مطابقة أرقام داخل أسماء الأجهزة."""
+    if not devices:
+        return 0
+    if isinstance(current, int) and not isinstance(current, bool):
+        for position, device in enumerate(devices):
+            if device.index == current:
+                return position
+        return 0
+    if isinstance(current, str):
+        value = current.strip()
+        if value.isdigit():
+            for position, device in enumerate(devices):
+                if device.index == int(value):
+                    return position
+            return 0
+        if value:
+            folded = value.casefold()
+            for position, device in enumerate(devices):
+                if device.name.casefold() == folded:
+                    return position
+    return 0
+
+
 def resolve_device_index(device: int | str | None, devices: list[AudioDevice] | None = None) -> int | None:
     """يحوّل اسم الجهاز أو رقمه إلى رقم الجهاز الفعلي، أو None للافتراضي."""
     if device is None or device == "":
@@ -294,6 +318,22 @@ class _WAVEHDR(ctypes.Structure):
     ]
 
 
+def completed_wave_buffer_chunks(buffers, start_index: int = 0) -> list[bytes]:
+    """Return completed PCM payloads in cyclic capture order, excluding empty buffers."""
+    if not buffers:
+        return []
+    count = len(buffers)
+    chunks = []
+    for offset in range(count):
+        _index = (start_index + offset) % count
+        header, raw_buffer = buffers[_index]
+        if header.dwFlags & WHDR_DONE:
+            length = int(header.dwBytesRecorded)
+            if length > 0:
+                chunks.append(raw_buffer.raw[:length])
+    return chunks
+
+
 class _WinMMRecorderBackend:
     """مسجل صوتي خفيف مبني على winmm.dll دون أي مكتبات خارجية."""
 
@@ -315,6 +355,7 @@ class _WinMMRecorderBackend:
         self._stop_evt = threading.Event()
         self._thread: threading.Thread | None = None
         self._buffers: list[tuple[_WAVEHDR, ctypes.Array]] = []
+        self._next_buffer_index = 0
         self._closed = False
 
     def start(self) -> None:
@@ -393,7 +434,11 @@ class _WinMMRecorderBackend:
             if self._stop_evt.is_set():
                 break
             got_any = False
-            for hdr, raw_buf in self._buffers:
+            count = len(self._buffers)
+            start_index = self._next_buffer_index
+            for offset in range(count):
+                index = (start_index + offset) % count
+                hdr, raw_buf = self._buffers[index]
                 if hdr.dwFlags & WHDR_DONE:
                     got_any = True
                     last_audio = time.monotonic()
@@ -403,6 +448,7 @@ class _WinMMRecorderBackend:
                         self._on_chunk(data, rms(data))
                     hdr.dwFlags &= ~WHDR_DONE
                     hdr.dwBytesRecorded = 0
+                    self._next_buffer_index = (index + 1) % count
                     if not self._stop_evt.is_set():
                         err = self._winmm.waveInAddBuffer(self._hwi, ctypes.byref(hdr), ctypes.sizeof(hdr))
                         if err != 0 and not self._stop_evt.is_set():
@@ -428,8 +474,22 @@ class _WinMMRecorderBackend:
                 self._winmm.waveInReset(self._hwi)
             except Exception:
                 pass
-        if self._thread and self._thread.is_alive():
-            self._thread.join(timeout=1.5)
+        if self._thread is threading.current_thread():
+            # Recorder errors are reported from the worker itself. Defer cleanup
+            # to another thread so we never join ourselves or free live headers.
+            threading.Thread(target=self._finalize_stop, name="winmm-cleanup", daemon=True).start()
+            return
+        self._finalize_stop()
+
+    def _finalize_stop(self) -> None:
+        if self._thread and self._thread.is_alive() and self._thread is not threading.current_thread():
+            # Join fully before touching headers so the worker cannot race with
+            # the final buffer drain.
+            self._thread.join()
+        # waveInReset marks every queued header WHDR_DONE. Drain the remaining
+        # non-empty buffers before unpreparing them, in cyclic capture order.
+        for data in completed_wave_buffer_chunks(self._buffers, self._next_buffer_index):
+            self._on_chunk(data, rms(data))
         self._cleanup_handles()
 
     def _cleanup_handles(self) -> None:

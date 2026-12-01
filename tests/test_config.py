@@ -52,6 +52,11 @@ class TestConfig(unittest.TestCase):
                 self.assertEqual(result["history"]["max_entries"], 0)
                 self.assertEqual(result["postprocess"]["custom_replacements"], {})
 
+    def test_legacy_regional_language_is_normalized_to_iso_639_1(self):
+        cfg = config.build_default_config("lite")
+        cfg["language"] = "ar-SA"
+        self.assertEqual(config._validate_config(cfg)["language"], "ar")
+
     def test_malformed_nested_section_falls_back(self):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.dict(os.environ, {"FUSHA_DATA_DIR": tmp}):

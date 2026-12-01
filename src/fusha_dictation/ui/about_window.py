@@ -4,11 +4,12 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
+from ..asr import privacy_note_for_engine
 from ..constants import APP_NAME_AR, APP_NAME_EN, AUTHOR, AUTHOR_AR, LICENSE_NAME, VERSION, edition_label
 from .theme import BG, FONT_BODY, FONT_SMALL, FONT_TITLE, MUTED, PRIMARY, SURFACE, TEXT, apply_window_icon, center_window, make_card
 
 
-def open_about_dialog(root: tk.Tk, existing: tk.Toplevel | None = None) -> tk.Toplevel:
+def open_about_dialog(root: tk.Tk, existing: tk.Toplevel | None = None, engine_id: str = "local") -> tk.Toplevel:
     if existing is not None and existing.winfo_exists():
         existing.lift()
         existing.focus_force()
@@ -53,9 +54,11 @@ def open_about_dialog(root: tk.Tk, existing: tk.Toplevel | None = None) -> tk.To
         ("لماذا صُنعت الأداة؟",
          "أردت بناء أداة للإملاء الصوتي العربي لأن أدوات الإدخال الصوتي المدمجة التي جربتها في Windows لم توفر لي تجربة عربية تلبي احتياجاتي. لذلك بدأت بتطوير أداة تتيح الإملاء باللغة العربية مباشرة داخل حقول البحث والنماذج وتطبيقات الكتابة، دون الحاجة إلى التنقل بين تطبيقات متعددة أو نسخ النص ولصقه."),
         ("كيف تعمل؟",
-         "تعتمد الأداة على محرك Moonshine Tiny Arabic للتعرف على الكلام العربي محلياً. صُممت لتعمل على معالج CPU عادي، دون اشتراط بطاقة رسومية GPU أو مفتاح API لخدمة خارجية. عند أول استخدام، يمكن تجهيز ملفات النموذج من داخل التطبيق إذا لم تكن موجودة على الجهاز."),
+         ("تعتمد الأداة على محرك Moonshine Tiny Arabic للتعرف على الكلام العربي محلياً. صُممت لتعمل على معالج CPU عادي، دون اشتراط بطاقة رسومية GPU أو مفتاح API لخدمة خارجية. عند أول استخدام، يمكن تجهيز ملفات النموذج من داخل التطبيق إذا لم تكن موجودة على الجهاز."
+          if engine_id == "local" else
+          "يستخدم التطبيق محرك التعرف السحابي المحدد لإرسال الصوت ومعالجته لدى مزوّد الخدمة عبر اتصال مشفّر. يمكنك تغيير المحرك من الإعدادات.")),
         ("الخصوصية",
-         "في وضع المحرك المحلي تتم معالجة الصوت على الجهاز. لا يُرسل التسجيل الصوتي إلى خدمة سحابية. ويمكن للمستخدم التحكم في حفظ سجل النصوص من الإعدادات؛ السجل يحفظ النصوص فقط ولا يحفظ التسجيلات الصوتية."),
+         f"{privacy_note_for_engine(engine_id)} ويمكن للمستخدم التحكم في حفظ سجل النصوص من الإعدادات؛ السجل يحفظ النصوص فقط ولا يحفظ التسجيلات الصوتية."),
         ("طريقة الاستخدام",
          "ضع مؤشر الكتابة في التطبيق الذي تريد الكتابة فيه، ثم استخدم الاختصار المعروض في النافذة الرئيسية أو زر بدء الإملاء. بعد انتهاء التعرف، يُدرج النص في موضع الكتابة النشط."),
         ("التخصيص",
