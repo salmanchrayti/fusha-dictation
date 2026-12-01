@@ -73,9 +73,20 @@ jobs:
           }
       - name: Build Lite and Offline EXEs and Installers
         run: pwsh build/build_exe.ps1 -Edition All -BuildInstaller
-      - name: Verify release files
+      - name: Prepare and verify portable bundles and release checksums
         shell: pwsh
         run: |
+          $portableFolders = @("dist/FushaDictation-Lite", "dist/FushaDictation-Offline")
+          foreach ($folder in $portableFolders) {
+            $exe = Join-Path $folder "FushaDictation.exe"
+            $icon = Join-Path $folder "assets/icon.ico"
+            if (-not (Test-Path $exe -PathType Leaf)) { throw "Missing portable executable: $exe" }
+            if (-not (Test-Path $icon -PathType Leaf)) { throw "Missing portable icon: $icon" }
+            Copy-Item "build/create_portable_shortcut.ps1" (Join-Path $folder "Create-Desktop-Shortcut.ps1") -Force
+            $associated = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $exe).Path)
+            if ($null -eq $associated) { throw "No readable executable icon: $exe" }
+            $associated.Dispose()
+          }
           $required = @(
             "dist/FushaDictation-Lite/FushaDictation.exe",
             "dist/FushaDictation-Offline/FushaDictation.exe",
@@ -88,6 +99,19 @@ jobs:
             if ($item.Length -lt 1MB) { throw "Release file is unexpectedly small: $file ($($item.Length) bytes)" }
             Write-Host "$file : $($item.Length) bytes"
           }
+          if (Test-Path "dist/FushaDictation-Portable-Bundles.zip") { Remove-Item "dist/FushaDictation-Portable-Bundles.zip" -Force }
+          Compress-Archive -Path $portableFolders -DestinationPath "dist/FushaDictation-Portable-Bundles.zip" -CompressionLevel Optimal
+          $releaseFiles = @(
+            "dist/FushaDictation-Lite-Setup.exe",
+            "dist/FushaDictation-Offline-Setup.exe",
+            "dist/FushaDictation-Portable-Bundles.zip"
+          )
+          $hashLines = foreach ($file in $releaseFiles) {
+            $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $hashLines | Set-Content -LiteralPath "dist/SHA256SUMS.txt" -Encoding ASCII
+          Get-Content "dist/SHA256SUMS.txt"
       - name: Upload Lite Installer
         uses: actions/upload-artifact@v4
         with:
