@@ -250,6 +250,30 @@ def list_input_devices() -> list[AudioDevice]:
         return _winmm_list_devices()
 
 
+def find_device_position(devices: list[AudioDevice], current: int | str | None) -> int:
+    """يعيد موضع الجهاز المحدد دون مطابقة أرقام داخل أسماء الأجهزة."""
+    if not devices:
+        return 0
+    if isinstance(current, int) and not isinstance(current, bool):
+        for position, device in enumerate(devices):
+            if device.index == current:
+                return position
+        return 0
+    if isinstance(current, str):
+        value = current.strip()
+        if value.isdigit():
+            for position, device in enumerate(devices):
+                if device.index == int(value):
+                    return position
+            return 0
+        if value:
+            folded = value.casefold()
+            for position, device in enumerate(devices):
+                if device.name.casefold() == folded:
+                    return position
+    return 0
+
+
 def resolve_device_index(device: int | str | None, devices: list[AudioDevice] | None = None) -> int | None:
     """يحوّل اسم الجهاز أو رقمه إلى رقم الجهاز الفعلي، أو None للافتراضي."""
     if device is None or device == "":

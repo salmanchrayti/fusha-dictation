@@ -9,7 +9,7 @@ from tkinter import messagebox, ttk
 from .. import autostart, config, credentials
 from ..asr import PROVIDER_SPECS, create_engine
 from ..asr.moonshine import MODEL_CATALOG, is_model_cached
-from ..audio import AudioDevice, list_input_devices
+from ..audio import AudioDevice, find_device_position, list_input_devices
 from ..constants import APP_NAME_AR, get_edition, has_offline_runtime
 from ..hotkeys import PRESET_HOTKEYS, test_hotkey_available
 from .theme import (
@@ -416,11 +416,7 @@ class SettingsWindow:
         names = [d.name for d in self._devices] or ["ميكروفون النظام الافتراضي"]
         cb = ttk.Combobox(r1, values=names, textvariable=self.mic_var, state="readonly")
         cur_dev = self.cfg["audio"].get("input_device")
-        sel = 0
-        for i, d in enumerate(self._devices):
-            if cur_dev is not None and (d.index == cur_dev or str(cur_dev).lower() in d.name.lower()):
-                sel = i
-                break
+        sel = find_device_position(self._devices, cur_dev)
         cb.current(sel)
         cb.pack(side="right", fill="x", expand=True, padx=(8, 0))
         self._mic_combo = cb

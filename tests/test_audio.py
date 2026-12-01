@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from fusha_dictation.audio import (
-    duration_seconds,
+    AudioDevice,\n    find_device_position,\n    duration_seconds,
     list_input_devices,
     load_wav_16k,
     rms,
@@ -16,6 +16,17 @@ from fusha_dictation.audio import (
 
 
 class TestAudio(unittest.TestCase):
+    def test_device_selection_matches_index_not_digits_inside_name(self):
+        devices = [
+            AudioDevice(index=None, name="ميكروفون النظام الافتراضي", is_default=True),
+            AudioDevice(index=1, name="Headset (WH-1000XM3)"),
+            AudioDevice(index=2, name="Microphone 1"),
+        ]
+        self.assertEqual(find_device_position(devices, 1), 1)
+        self.assertEqual(find_device_position(devices, "Headset (WH-1000XM3)"), 1)
+        self.assertEqual(find_device_position(devices, "1"), 1)
+        self.assertEqual(find_device_position(devices, 99), 0)
+
     def test_rms_handles_empty_and_pcm16(self):
         self.assertEqual(rms(array.array("h")), 0.0)
         self.assertAlmostEqual(rms([1.0, -1.0]), 1.0, places=5)

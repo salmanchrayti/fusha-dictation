@@ -7,7 +7,7 @@ from tkinter import ttk
 
 from .. import config
 from ..asr import PROVIDER_SPECS
-from ..audio import list_input_devices
+from ..audio import find_device_position, list_input_devices
 from ..constants import APP_NAME_AR, APP_NAME_EN, AUTHOR, AUTHOR_AR, VERSION, edition_label
 from ..hotkeys import format_hotkey
 from ..states import State
@@ -237,11 +237,7 @@ class MainWindow:
         mic_text = "غير متاح — لم يُكتشف ميكروفون"
         if devs:
             cur = c.cfg["audio"].get("input_device")
-            mic_text = devs[0].name
-            for d in devs:
-                if cur is not None and (d.index == cur or str(cur).lower() in d.name.lower()):
-                    mic_text = d.name
-                    break
+            mic_text = devs[find_device_position(devs, cur)].name
         self.lbl_mic.config(text=f"الميكروفون: {mic_text}")
 
         eng_desc = c._engine.describe() if c._engine else "غير مهيأ"
