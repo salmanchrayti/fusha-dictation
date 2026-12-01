@@ -78,8 +78,19 @@ class TestInjector(unittest.TestCase):
                 if "Access is denied" in str(exc) or "(5," in str(exc):
                     self.skipTest("بيئة التشغيل الحالية لا تسمح بالكتابة إلى الحافظة (Access Denied)")
                 raise
-            snap = injector._snapshot()
-            self.assertEqual(snap.get(13), "اختبار صوت الفصحى 123")
+
+            # Windows may synthesize CF_TEXT/CF_OEMTEXT/CF_LOCALE alongside
+            # CF_UNICODETEXT. Those formats are deliberately treated as an
+            # incomplete snapshot: restoring only part of the clipboard would
+            # silently destroy clipboard data. Accept that safe rejection, or
+            # a complete snapshot on Windows versions that expose only
+            # serializable formats.
+            try:
+                snapshot = injector._snapshot()
+            except InjectionError as exc:
+                self.assertIn("أرقام الصيغ", str(exc))
+            else:
+                self.assertEqual(snapshot.get(13), "اختبار صوت الفصحى 123")
         finally:
             injector._restore(before)
 
