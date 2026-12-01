@@ -4,7 +4,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from ..asr import PROVIDER_SPECS, privacy_note_for_engine
+from ..asr import privacy_note_for_engine
 from ..constants import APP_NAME_AR, APP_NAME_EN, AUTHOR, AUTHOR_AR, LICENSE_NAME, VERSION, edition_label
 from .theme import BG, FONT_BODY, FONT_SMALL, FONT_TITLE, MUTED, PRIMARY, SURFACE, TEXT, apply_window_icon, center_window, make_card
 
