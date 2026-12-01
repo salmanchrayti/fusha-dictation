@@ -37,6 +37,11 @@ def select_external_window(current_hwnd, process_id: int, get_window_pid, previo
     return None
 
 
+def should_recover_error(previous_state: State, engine_available: bool) -> bool:
+    """Runtime errors may clear after a delay; engine-loading errors must remain visible."""
+    return engine_available and previous_state != State.LOADING
+
+
 def _foreground_window_pid(hwnd):
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     user32.GetWindowThreadProcessId.argtypes = [
@@ -380,8 +385,12 @@ class Controller:
     def _error(self, text: str) -> None:
         log.error(text)
         with self._lock:
+            previous_state = self.state
+            engine_available = self._engine is not None
             self._set_state(State.ERROR, text if len(text) < 60 else State.ERROR.label, autohide=4.0)
         self._notify(text)
+        if should_recover_error(previous_state, engine_available):
+            self._revert_later(State.ERROR, 4.1)
 
     def _revert_later(self, expected: State, delay: float) -> None:
         generation = self._generation
