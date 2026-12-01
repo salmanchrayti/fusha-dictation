@@ -474,9 +474,17 @@ class _WinMMRecorderBackend:
                 self._winmm.waveInReset(self._hwi)
             except Exception:
                 pass
-        if self._thread and self._thread.is_alive():
-            # The worker exits promptly after the stop event; join fully before
-            # touching headers so it cannot race with the final buffer drain.
+        if self._thread is threading.current_thread():
+            # Recorder errors are reported from the worker itself. Defer cleanup
+            # to another thread so we never join ourselves or free live headers.
+            threading.Thread(target=self._finalize_stop, name="winmm-cleanup", daemon=True).start()
+            return
+        self._finalize_stop()
+
+    def _finalize_stop(self) -> None:
+        if self._thread and self._thread.is_alive() and self._thread is not threading.current_thread():
+            # Join fully before touching headers so the worker cannot race with
+            # the final buffer drain.
             self._thread.join()
         # waveInReset marks every queued header WHDR_DONE. Drain the remaining
         # non-empty buffers before unpreparing them, in cyclic capture order.
